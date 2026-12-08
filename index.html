@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>心动小镇攻略站 · Heartopia 图鉴查询</title>
+<meta name="description" content="Heartopia（心动小镇）攻略 MVP：鱼、昆虫、鸟类、食谱、花卉图鉴，按地点、时段、天气筛选，支持收集进度标记，附新手攻略与礼包码。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌷</text></svg>">
+<style>
+  :root {
+    --bg: #FAF5EC;
+    --card: #FFFFFF;
+    --ink: #4A3A2E;
+    --ink-2: #7A6555;
+    --ink-3: #A3907F;
+    --line: #EDE1D0;
+    --coral: #EE8A6B;
+    --coral-deep: #D96F50;
+    --mint: #7DB79B;
+    --sky: #7FAECB;
+    --gold: #E0AE4E;
+    --shadow: 0 6px 24px rgba(107, 78, 50, .08);
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(620px 420px at 88% -8%, rgba(238, 138, 107, .11), transparent 70%),
+      radial-gradient(520px 400px at -8% 22%, rgba(125, 183, 155, .10), transparent 70%),
+      radial-gradient(560px 420px at 62% 104%, rgba(127, 174, 203, .10), transparent 70%);
+  }
+  body.modal-open { overflow: hidden; }
+  button { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px max(16px, calc((100vw - 1120px) / 2));
+    background: rgba(250, 245, 236, .86);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(237, 225, 208, .75);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 800;
+    font-size: 17px;
+    white-space: nowrap;
+    letter-spacing: .2px;
+  }
+  .brand .logo { font-size: 22px; }
+  .brand em {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--coral-deep);
+    background: #FFEDE4;
+    border-radius: 99px;
+    padding: 1px 7px;
+    margin-left: 2px;
+  }
+  .nav-pills { display: flex; gap: 2px; margin-left: 16px; }
+  .nav-pills a {
+    padding: 8px 14px;
+    border-radius: 99px;
+    color: var(--ink-2);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 14px;
+    transition: background .18s, color .18s;
+  }
+  .nav-pills a:hover { background: #F3EBDD; color: var(--ink); }
+  .nav-pills a.active { background: var(--coral); color: #fff; }
+  .search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    width: min(340px, 100%);
+  }
+  .search-box input {
+    width: 100%;
+    height: 40px;
+    padding: 0 44px 0 38px;
+    border-radius: 99px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .18s, box-shadow .18s;
+  }
+  .search-box input::placeholder { color: var(--ink-3); }
+  .search-box input:focus { border-color: var(--coral); box-shadow: 0 0 0 4px rgba(238, 138, 107, .13); }
+  .search-box input::-webkit-search-cancel-button { display: none; }
+  .search-icon { position: absolute; left: 14px; font-size: 14px; opacity: .75; pointer-events: none; }
+  .search-box kbd {
+    position: absolute;
+    right: 12px;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--ink-3);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 18px;
+    background: #FBF7F0;
+  }
+  .search-box.has-value kbd { display: none; }
+  .search-clear {
+    position: absolute;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #F1E8DA;
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .search-clear[hidden] { display: none; }
+
+  /* ---------- 布局 ---------- */
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 16px 40px;
+  }
+  .view { display: none; }
+  .view.active { display: block; animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+
+  /* ---------- 首页 ---------- */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1.15fr .85fr;
+    gap: 24px;
+    padding: 42px;
+    border-radius: 28px;
+    background: linear-gradient(135deg, #FFF4E6 0%, #FDEBE2 55%, #F2EFE1 100%);
+    border: 1px solid #F6E5D2;
+    box-shadow: var(--shadow);
+  }
+  .hero-copy { position: relative; z-index: 1; }
+  .eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--coral-deep);
+    background: rgba(255, 255, 255, .7);
+    border: 1px solid #F6DCCB;
+    border-radius: 99px;
+    padding: 4px 12px;
+    margin-bottom: 14px;
+  }
+  .hero h1 {
+    margin: 0 0 12px;
+    font-size: clamp(30px, 4.4vw, 44px);
+    line-height: 1.18;
+    letter-spacing: -.5px;
+  }
+  .hero p {
+    margin: 0 0 22px;
+    color: var(--ink-2);
+    font-size: 14.5px;
+    max-width: 46ch;
+  }
+  .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .hero-art {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    align-content: center;
+  }
+  .hero-art span {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    background: rgba(255, 255, 255, .72);
+    border-radius: 18px;
+    font-size: 30px;
+    box-shadow: 0 4px 12px rgba(120, 90, 60, .07);
+    animation: bob 5s ease-in-out infinite;
+  }
+  .hero-art span:nth-child(2n) { animation-delay: -1.6s; transform: translateY(6px); }
+  .hero-art span:nth-child(3n) { animation-delay: -3.1s; }
+  @keyframes bob {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -5px; }
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 22px;
+    border-radius: 99px;
+    border: none;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform .16s, background .16s, box-shadow .16s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn.primary {
+    background: var(--coral);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(238, 138, 107, .35);
+  }
+  .btn.primary:hover { background: var(--coral-deep); transform: translateY(-1px); }
+  .btn.ghost {
+    background: #fff;
+    color: var(--ink-2);
+    border: 1.5px solid var(--line);
+  }
+  .btn.ghost:hover { border-color: #E2CBB2; color: var(--ink); }
+  .btn.small { height: 36px; padding: 0 14px; font-size: 13px; }
+  .btn.done { background: #E9F5EE; color: #3E7A5E; }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 34px 0 14px;
+  }
+  .section-head h2 { margin: 0; font-size: 19px; letter-spacing: -.2px; }
+  .section-head .sub { font-size: 12.5px; color: var(--ink-3); }
+
+  .cat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .cat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 16px;
+    border-radius: var(--radius);
+    background: var(--card);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+    box-shadow: 0 2px 10px rgba(107, 78, 50, .04);
+    transition: transform .16s, box-shadow .16s, border-color .16s;
+  }
+  .cat-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: #E5CFB6; }
+  .cat-card .row { display: flex; align-items: center; justify-content: space-between; }
+  .cat-emoji {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    font-size: 22px;
+    background: #F6F1E7;
+  }
+  .cat-card[data-cat="fish"] .cat-emoji { background: #E7F2FA; }
+  .cat-card[data-cat="bugs"] .cat-emoji { background: #EDF6EE; }
+  .cat-card[data-cat="birds"] .cat-emoji { background: #FBF1DD; }
+  .cat-card[data-cat="recipes"] .cat-emoji { background: #FCEDE4; }
+  .cat-card[data-cat="flowers"] .cat-emoji { background: #FBEAF0; }
+  .cat-arrow { color: var(--ink-3); font-size: 13px; }
+  .cat-name { font-weight: 800; font-size: 14px; }
+  .cat-count { font-size: 11.5px; color: var(--ink-3); }
+  .mini-bar { height: 6px; border-radius: 99px; background: #F1E8DA; overflow: hidden; margin-top: 2px; }
+  .mini-bar i { display: block; height: 100%; border-radius: 99px; background: var(--mint); transition: width .3s; }
+
+  .tip-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px 18px;
+    background: #FFF9EF;
+    border: 1px dashed #EAD9BF;
+    border-radius: 18px;
+  }
+  .tip-ico { font-size: 20px; line-height: 1.4; }
+  .tip-card p { margin: 0; color: var(--ink-2); font-size: 14px; }
+
+  /* ---------- 通用页头 ---------- */
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 4px 0 18px;
+  }
+  .page-head h1 { margin: 0 0 4px; font-size: clamp(22px, 3vw, 27px); letter-spacing: -.3px; }
+  .page-head p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+
+  /* ---------- 图鉴 ---------- */
+  .cat-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 2px 10px;
+    scrollbar-width: none;
+  }
+  .cat-tabs::-webkit-scrollbar { display: none; }
+  .cat-tab {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 15px;
+    border-radius: 99px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink-2);
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .16s, color .16s, border-color .16s;
+  }
+  .cat-tab:hover { border-color: #E2CBB2; }
+  .cat-tab.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .tab-emoji { font-size: 15px; }
+  .tab-count {
+    font-size: 11px;
+    font-weight: 700;
+    background: #F3ECE1;
+    color: var(--ink-3);
+    border-radius: 99px;
+    padding: 0 7px;
+    line-height: 18px;
+  }
+  .cat-tab.active .tab-count { background: rgba(255, 255, 255, .2); color: #fff; }
+  .unlock-note { margin: 2px 2px 12px; font-size: 12.5px; color: var(--ink-3); }
+
+  .filter-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 13px 16px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    margin-bottom: 14px;
+  }
+  .filter-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .filter-label { flex: 0 0 auto; width: 34px; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    background: #FBF7F0;
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .chip:hover { border-color: #E2CBB2; }
+  .chip.active { background: #FFEFE8; border-color: #F3B39C; color: var(--coral-deep); }
+
+  .progress-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 16px;
+    padding: 13px 18px;
+    background: linear-gradient(120deg, #FFF7EC, #FDF0E8);
+    border: 1px solid #F3E2CE;
+    border-radius: 18px;
+  }
+  .progress-label { display: flex; flex-direction: column; line-height: 1.25; flex: 0 0 auto; }
+  .progress-label b { font-size: 17px; }
+  .progress-label span { font-size: 11px; color: var(--ink-3); }
+  .big-bar { flex: 1; height: 10px; border-radius: 99px; background: #F0E4D3; overflow: hidden; }
+  .big-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--mint), #A7D3B9); transition: width .3s; }
+  .pct { min-width: 42px; text-align: right; font-weight: 800; font-size: 14px; color: #4C8768; }
+
+  .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 12px; }
+  .item-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    padding-right: 34px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 2px 10px rgba(107, 78, 50, .04);
+    cursor: pointer;
+    text-align: left;
+    transition: transform .16s, box-shadow .16s, border-color .16s, background .16s;
+  }
+  .item-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: #E8D5BE; }
+  .item-card.collected { background: #F6FBF8; border-color: #D3E8DC; }
+  .item-emoji {
+    width: 46px;
+    height: 46px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    border-radius: 14px;
+    background: #F6F1E7;
+  }
+  .item-card[data-cat="fish"] .item-emoji { background: #E7F2FA; }
+  .item-card[data-cat="bugs"] .item-emoji { background: #EDF6EE; }
+  .item-card[data-cat="birds"] .item-emoji { background: #FBF1DD; }
+  .item-card[data-cat="recipes"] .item-emoji { background: #FCEDE4; }
+  .item-card[data-cat="flowers"] .item-emoji { background: #FBEAF0; }
+  .item-info { min-width: 0; flex: 1; }
+  .item-name {
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item-name .en { font-weight: 500; font-size: 10.5px; color: var(--ink-3); margin-left: 4px; }
+  .item-meta {
+    font-size: 11.5px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stars { color: var(--gold); font-size: 10px; letter-spacing: .5px; line-height: 1.5; }
+  .stars .off { color: #EBDFC9; }
+  .stars.big { font-size: 14px; letter-spacing: 1px; }
+  .item-check {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid #E6D8C5;
+    background: #fff;
+    color: transparent;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background .15s, border-color .15s;
+  }
+  .item-card.collected .item-check { background: var(--mint); border-color: var(--mint); color: #fff; }
+
+  .empty { text-align: center; padding: 48px 16px; color: var(--ink-3); }
+  .empty .empty-ico { display: block; font-size: 36px; margin-bottom: 8px; }
+  .empty p { margin: 0 0 14px; }
+
+  /* ---------- 搜索 ---------- */
+  .search-head { margin: 6px 0 16px; }
+  .search-head h1 { margin: 0; font-size: 22px; }
+  .search-head p { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); }
+  .search-result {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 15px;
+    margin-bottom: 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    color: var(--ink);
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+    transition: transform .15s, border-color .15s, box-shadow .15s;
+  }
+  .search-result:hover { transform: translateY(-1px); border-color: #E6CFB6; box-shadow: 0 3px 12px rgba(107, 78, 50, .05); }
+  .sr-emoji {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    border-radius: 12px;
+    background: #F6F1E7;
+  }
+  .search-result b { display: block; font-size: 14px; line-height: 1.4; }
+  .search-result .meta { font-size: 11.5px; color: var(--ink-3); }
+  .search-result .en { font-size: 10.5px; color: var(--ink-3); font-weight: 500; margin-left: 4px; }
+  .search-result .chev { margin-left: auto; color: var(--ink-3); font-size: 16px; }
+
+  /* ---------- 攻略 ---------- */
+  .guide {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 10px rgba(107, 78, 50, .03);
+    overflow: hidden;
+  }
+  .guide summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 18px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .guide summary::-webkit-details-marker { display: none; }
+  .g-emoji {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: #F6F1E7;
+    font-size: 19px;
+  }
+  .g-title { flex: 1; min-width: 0; }
+  .g-tags { display: flex; gap: 4px; }
+  .g-tags span {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-3);
+    background: #F6F1E7;
+    border-radius: 99px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  .chev { color: var(--ink-3); transition: transform .2s; }
+  .guide[open] .chev { transform: rotate(180deg); }
+  .guide-body { padding: 0 18px 20px 68px; color: var(--ink-2); font-size: 14px; }
+  .guide-body h4 { margin: 15px 0 4px; color: var(--ink); font-size: 14px; }
+  .guide-body ul { padding-left: 18px; margin: 6px 0; }
+  .guide-body li { margin: 4px 0; }
+  .guide-body b { color: var(--ink); }
+  .guide-note { font-size: 12px; color: var(--ink-3); margin: 12px 0 0; }
+
+  /* ---------- 礼包码 ---------- */
+  .notice {
+    background: #FFF7E8;
+    border: 1px solid #F0DFC0;
+    color: #8A6A33;
+    border-radius: 14px;
+    padding: 11px 15px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .code-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    margin-bottom: 10px;
+  }
+  .code-card.expired { opacity: .55; }
+  .code-main { display: flex; flex-direction: column; min-width: 0; }
+  .code-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+  }
+  .code-label { font-size: 11.5px; color: var(--ink-3); }
+  .status-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #3E7A5E;
+    background: #E9F5EE;
+    border-radius: 99px;
+    padding: 2px 8px;
+  }
+  .status-badge.expired { color: #8A7A6A; background: #F0EBE3; }
+  .copy-btn {
+    margin-left: auto;
+    height: 34px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 99px;
+    background: var(--coral);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .copy-btn:disabled { background: #DED3C3; cursor: not-allowed; }
+  .copy-btn.copied { background: var(--mint); }
+  .source-list { color: var(--ink-2); font-size: 14px; padding-left: 20px; margin: 0 0 8px; }
+  .source-list li { margin: 4px 0; }
+
+  /* ---------- Modal ---------- */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(56, 40, 28, .45);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    position: relative;
+    width: min(480px, 100%);
+    max-height: min(86vh, 700px);
+    overflow: auto;
+    background: #FFFDF9;
+    border-radius: 26px;
+    padding: 26px;
+    box-shadow: 0 30px 90px rgba(50, 32, 20, .35);
+    animation: pop .22s ease;
+  }
+  .modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 50%;
+    background: #F3ECE1;
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .modal-head { display: flex; gap: 14px; align-items: flex-start; padding-right: 30px; }
+  .modal-emoji {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 20px;
+    font-size: 34px;
+  }
+  .cat-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 99px;
+    margin-bottom: 4px;
+  }
+  .modal-title h2 { margin: 0; font-size: 21px; line-height: 1.3; }
+  .modal-title .en { display: block; font-size: 12px; color: var(--ink-3); }
+  .modal-title .stars { margin-top: 2px; }
+  .props { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 14px; }
+  .prop { background: #F9F4EB; border: 1px solid #F0E6D5; border-radius: 14px; padding: 9px 12px; }
+  .prop.wide { grid-column: 1 / -1; }
+  .prop span { display: block; font-size: 11px; color: var(--ink-3); }
+  .prop b { font-size: 13.5px; }
+  .modal-desc { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); }
+  .modal-tip {
+    background: #FFF7E9;
+    border: 1px dashed #EBD6B4;
+    border-radius: 14px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #8A6A33;
+    margin-bottom: 18px;
+  }
+  .collect-btn { width: 100%; }
+
+  /* ---------- 底部导航 / 页脚 ---------- */
+  .bottomnav {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    justify-content: space-around;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .92);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line);
+  }
+  .bottomnav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 12px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-3);
+    text-decoration: none;
+  }
+  .bottomnav a.active { color: var(--coral-deep); }
+  .bottomnav .ico { font-size: 20px; line-height: 1.2; }
+
+  footer {
+    margin-top: 48px;
+    padding: 22px 0 8px;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  footer p { margin: 0; }
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width: 940px) {
+    .nav-pills { display: none; }
+    .bottomnav { display: flex; }
+    main { padding-bottom: 96px; }
+  }
+  @media (max-width: 860px) {
+    .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 16px; }
+    .search-box { order: 3; width: 100%; margin-left: 0; }
+    .hero { grid-template-columns: 1fr; padding: 30px 24px; }
+    .hero-art { display: none; }
+    .cat-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 620px) {
+    .cat-grid { grid-template-columns: repeat(2, 1fr); }
+    .item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .item-card { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; padding-right: 30px; }
+    .item-emoji { width: 40px; height: 40px; font-size: 21px; }
+    .item-name { font-size: 13px; white-space: normal; }
+    .item-name .en { display: inline; font-size: 10px; }
+    .item-meta { white-space: normal; font-size: 11px; }
+    .item-check { top: 8px; right: 8px; }
+    .g-tags { display: none; }
+    .guide-body { padding: 0 18px 18px; }
+    .modal-backdrop { padding: 0; align-items: flex-end; }
+    .modal-card {
+      width: 100%;
+      max-height: 88vh;
+      border-radius: 24px 24px 0 0;
+      padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
+    }
+    .page-head { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#/home">🌷 心动小镇攻略站<em>MVP</em></a>
+  <nav class="nav-pills" aria-label="主导航">
+    <a href="#/home" data-nav="home">首页</a>
+    <a href="#/codex/fish" data-nav="codex">图鉴</a>
+    <a href="#/guides" data-nav="guides">攻略</a>
+    <a href="#/codes" data-nav="codes">礼包码</a>
+  </nav>
+  <div class="search-box" id="searchBox">
+    <span class="search-icon" aria-hidden="true">🔍</span>
+    <input id="searchInput" type="search" placeholder="搜索鱼、虫、鸟、食谱、礼包码…" autocomplete="off" aria-label="搜索图鉴、攻略与礼包码">
+    <kbd>/</kbd>
+    <button class="search-clear" id="searchClear" aria-label="清空搜索" hidden>✕</button>
+  </div>
+</header>
+
+<main>
+  <!-- 首页 -->
+  <section id="view-home" class="view">
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">🌷 Heartopia · 心动小镇</span>
+        <h1>把心动小镇<br>装进口袋。</h1>
+        <p>鱼、虫、鸟、食谱、花卉，47 条图鉴的出现条件一页查清。标记已收集，还差哪只一眼就知道。</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="#/codex/fish">打开图鉴 →</a>
+          <a class="btn ghost" href="#/guides">新手攻略</a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span>🐟</span><span>🦋</span><span>🐦</span>
+        <span>🍰</span><span>🌷</span><span>🦞</span>
+        <span>🌼</span><span>🪲</span><span>✨</span>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>收集进度</h2>
+      <span class="sub" id="homeTotal"></span>
+    </div>
+    <div class="cat-grid" id="homeCats"></div>
+
+    <div class="section-head">
+      <h2>今日小贴士</h2>
+      <span class="sub">整理自公开攻略</span>
+    </div>
+    <div class="tip-card">
+      <span class="tip-ico" aria-hidden="true">💡</span>
+      <p id="homeTipText"></p>
+    </div>
+  </section>
+
+  <!-- 图鉴 -->
+  <section id="view-codex" class="view">
+    <div class="page-head">
+      <div>
+        <h1>收集图鉴</h1>
+        <p>按地点、时段、天气和星级筛选；点击卡片查看获取方式。进度保存在本机浏览器。</p>
+      </div>
+      <button class="btn ghost small" id="resetFilters">重置筛选</button>
+    </div>
+
+    <div class="cat-tabs" id="catTabs" role="tablist" aria-label="图鉴分类"></div>
+    <p class="unlock-note" id="unlockNote"></p>
+
+    <div class="filter-panel" id="filterPanel"></div>
+
+    <div class="progress-card">
+      <div class="progress-label"><b id="catProgressText">0 / 0</b><span>已收集</span></div>
+      <div class="big-bar"><i id="catProgressBar"></i></div>
+      <span class="pct" id="catProgressPct">0%</span>
+    </div>
+
+    <div class="item-grid" id="itemGrid"></div>
+    <div class="empty" id="emptyState" hidden>
+      <span class="empty-ico">🍃</span>
+      <p>这个组合下暂时没有条目</p>
+      <button class="btn ghost small" data-reset-filters>重置筛选</button>
+    </div>
+  </section>
+
+  <!-- 攻略 -->
+  <section id="view-guides" class="view">
+    <div class="page-head">
+      <div>
+        <h1>新手攻略</h1>
+        <p>从第一天的路线到爱好解锁与金币效率，整理自公开攻略资料。</p>
+      </div>
+    </div>
+    <div id="guideList"></div>
+  </section>
+
+  <!-- 礼包码 -->
+  <section id="view-codes" class="view">
+    <div class="page-head">
+      <div>
+        <h1>礼包码</h1>
+        <p>点击复制。真实兑换码请以官方公告为准。</p>
+      </div>
+    </div>
+    <div class="notice">⚠️ 下方是界面演示用的占位码，无法兑换。正式使用时请替换为官方发布的兑换码。</div>
+    <div id="codeList"></div>
+
+    <div class="section-head"><h2>去哪里找最新兑换码？</h2></div>
+    <ul class="source-list">
+      <li>游戏内公告与邮件</li>
+      <li>官方社交账号（X / Discord / 官方社区）</li>
+      <li>版本更新与季节活动公告</li>
+    </ul>
+  </section>
+
+  <!-- 搜索结果 -->
+  <section id="view-search" class="view">
+    <div class="search-head" id="searchHead"></div>
+    <div id="searchResults"></div>
+  </section>
+
+  <footer>
+    <p>本页面为个人制作的攻略 MVP，图鉴与攻略整理自公开资料，仅供参考；具体数值与规则以游戏当前版本为准。</p>
+    <p>Heartopia / 心动小镇 相关内容版权归 XD 及相关权利方所有。</p>
+  </footer>
+</main>
+
+<nav class="bottomnav" aria-label="底部导航">
+  <a href="#/home" data-nav="home"><span class="ico">🏠</span>首页</a>
+  <a href="#/codex/fish" data-nav="codex"><span class="ico">📖</span>图鉴</a>
+  <a href="#/guides" data-nav="guides"><span class="ico">🌱</span>攻略</a>
+  <a href="#/codes" data-nav="codes"><span class="ico">🎁</span>礼包码</a>
+</nav>
+
+<div class="modal-backdrop" id="modal" aria-hidden="true">
+  <div class="modal-card" id="modalCard" role="dialog" aria-modal="true"></div>
+</div>
+
+<script>
+/* =====================================================
+   数据层（MVP 示例数据，整理自公开攻略，以游戏内为准）
+   ===================================================== */
+
+const CATS = {
+  fish:    { name: '鱼类', emoji: '🐟', tint: '#E7F2FA', accent: '#4E86A8',
+             unlock: '遗产等级 2 · 携带爱好扩展券找 Vanya 解锁钓鱼' },
+  bugs:    { name: '昆虫', emoji: '🦋', tint: '#EDF6EE', accent: '#5B9472',
+             unlock: '开发者等级 6 · 花园街找奈奈华解锁捉虫' },
+  birds:   { name: '鸟类', emoji: '🐦', tint: '#FBF1DD', accent: '#A87D2E',
+             unlock: '开发者等级 6 · 完成 Bailey J. 任务线获得观鸟设备' },
+  recipes: { name: '食谱', emoji: '🍲', tint: '#FCEDE4', accent: '#C06A45',
+             unlock: '主线解锁烹饪后，在家园厨房制作' },
+  flowers: { name: '花卉', emoji: '🌸', tint: '#FBEAF0', accent: '#C25B7C',
+             unlock: '主线解锁园艺，随园艺等级开放新品种' }
+};
+
+const ITEMS = [
+  /* ---------- 鱼类 ---------- */
+  { id: 'fish-bluegill', cat: 'fish', name: '蓝鳃太阳鱼', en: 'Bluegill', emoji: '🐟', rarity: 3,
+    location: '小镇湖泊', time: '白天', weather: '晴天', price: 45,
+    desc: '湖岸浅水最常见的鱼，咬钩快、体型小，是新手熟悉钓鱼手感的第一站。',
+    tip: '不限时段的好练手鱼，适合刷钓鱼等级、补充低级饵料。' },
+  { id: 'fish-rainbow-trout', cat: 'fish', name: '虹鳟', en: 'Rainbow Trout', emoji: '🐟', rarity: 3,
+    location: '山涧溪流', time: '晨曦', weather: '晴天', price: 85,
+    desc: '清晨逆流而上的溪鱼，鳞片在晨光里有彩虹光泽，出售价格不错。',
+    tip: '只在晴天晨曦出现在山涧溪流，起晚了就要等第二天。' },
+  { id: 'fish-bass', cat: 'fish', name: '大口黑鲈', en: 'Largemouth Bass', emoji: '🐠', rarity: 3,
+    location: '小镇湖泊', time: '黄昏', weather: '任意', price: 70,
+    desc: '黄昏活跃的掠食性鱼类，咬钩前会先试探，注意把握提竿时机。',
+    tip: '黄昏在任何天气下都可能出现，用小鱼饵成功率更高。' },
+  { id: 'fish-koi', cat: 'fish', name: '锦鲤', en: 'Koi', emoji: '🎏', rarity: 4,
+    location: '花园池塘', time: '白天', weather: '晴天', price: 160,
+    desc: '花园池塘里悠游的观赏鱼，颜色艳丽，是装饰池塘的重点收集品。',
+    tip: '晴天白天守在池塘边，稀有度不低，多准备几个饵。' },
+  { id: 'fish-puffer', cat: 'fish', name: '河豚', en: 'Pufferfish', emoji: '🐡', rarity: 4,
+    location: '海湾', time: '夜晚', weather: '任意', price: 190,
+    desc: '夜晚浮上海湾水面的圆滚滚河豚，受惊会鼓成球，可爱又有价。',
+    tip: '任意天气的夜晚都可能遇到，收线别太急。' },
+  { id: 'fish-lobster', cat: 'fish', name: '龙虾', en: 'Lobster', emoji: '🦞', rarity: 4,
+    location: '海湾', time: '夜晚', weather: '雨天', price: 240,
+    desc: '雨天夜里才活跃的海湾甲壳类，价值高，是雨天图鉴的重点目标。',
+    tip: '雨天夜晚带足饵料，两小时窗口内出货率最高。' },
+  { id: 'fish-swordfish', cat: 'fish', name: '剑鱼', en: 'Swordfish', emoji: '🐟', rarity: 5,
+    location: '海湾', time: '白天', weather: '彩虹', price: 480,
+    desc: '深海的传奇猎手，长吻如剑，只有极少数钓手见过它跃出水面。',
+    tip: '需要钓鱼等级 10，且只在彩虹天气的白天出现，概率极低。' },
+  { id: 'fish-sturgeon', cat: 'fish', name: '鲟鱼', en: 'Sturgeon', emoji: '🐟', rarity: 4,
+    location: '深水湖', time: '夜晚', weather: '雨天', price: 270,
+    desc: '体型厚重的淡水巨鱼，夜里在深水区巡游，拉扯感十足。',
+    tip: '雨天夜晚在深水湖下竿，耐心等大漂相。' },
+  { id: 'fish-moon-jelly', cat: 'fish', name: '月光水母', en: 'Moon Jellyfish', emoji: '🪼', rarity: 3,
+    location: '海湾', time: '夜晚', weather: '晴天', price: 95,
+    desc: '夜晚漂在海面的透明水母，随月光微微发亮，像会呼吸的星星。',
+    tip: '晴天夜晚的海湾最常见，无害但别用手直接碰。' },
+  { id: 'fish-goldfish', cat: 'fish', name: '金鱼', en: 'Goldfish', emoji: '🐠', rarity: 3,
+    location: '花园池塘', time: '白天', weather: '任意', price: 60,
+    desc: '花园池塘里的小金鱼，游得慢，适合刚入门时练手。',
+    tip: '白天任意天气都有，小型个体也计入图鉴。' },
+  { id: 'fish-sand-crab', cat: 'fish', name: '沙蟹', en: 'Sand Crab', emoji: '🦀', rarity: 3,
+    location: '沙滩', time: '全天', weather: '晴天', price: 75,
+    desc: '沙滩上横行的沙蟹，全天出没，钳子很有力。',
+    tip: '晴天在沙滩任何时段都能找到，退潮时更多。' },
+  { id: 'fish-anchovy', cat: 'fish', name: '鳀鱼', en: 'Anchovy', emoji: '🐟', rarity: 3,
+    location: '海湾', time: '白天', weather: '任意', price: 35,
+    desc: '成群结队的小型海鱼，单条价值不高，胜在量大好钓。',
+    tip: '白天海湾随时能钓，做饵料或料理材料都合适。' },
+
+  /* ---------- 昆虫 ---------- */
+  { id: 'bug-monarch', cat: 'bugs', name: '帝王蝶', en: 'Monarch Butterfly', emoji: '🦋', rarity: 4,
+    location: '花园', time: '白天', weather: '晴天', price: 130,
+    desc: '翅膀橙黑相间的大型蝴蝶，在花园花丛间缓慢巡飞，很好辨认。',
+    tip: '晴天白天常见，靠近后快速投掷即可。' },
+  { id: 'bug-firefly', cat: 'bugs', name: '萤火虫', en: 'Firefly', emoji: '✨', rarity: 4,
+    location: '河畔草地', time: '夜晚', weather: '晴天', price: 150,
+    desc: '夏夜草地上的黄色光点，飞得慢，捕捉时需要轻手轻脚。',
+    tip: '晴天夜晚在河畔草地，关掉光源更容易接近。' },
+  { id: 'bug-orchid-mantis', cat: 'bugs', name: '兰花螳螂', en: 'Orchid Mantis', emoji: '🪲', rarity: 4,
+    location: '花园', time: '白天', weather: '晴天', price: 190,
+    desc: '拟态成兰花的优雅猎手，粉色翅翼几乎与花瓣融为一体。',
+    tip: '晴天白天出现在花园，稀有且警觉，建议潜行接近。' },
+  { id: 'bug-rhino', cat: 'bugs', name: '独角仙', en: 'Rhinoceros Beetle', emoji: '🪲', rarity: 4,
+    location: '森林', time: '夜晚', weather: '任意', price: 170,
+    desc: '头顶独角的甲虫，力气极大，夜晚被灯光吸引到森林空地。',
+    tip: '任意天气夜晚在森林，用甜味诱饵更容易上钩。' },
+  { id: 'bug-dragonfly', cat: 'bugs', name: '蓝蜻蜓', en: 'Blue Dragonfly', emoji: '🪰', rarity: 3,
+    location: '湖畔', time: '白天', weather: '晴天', price: 80,
+    desc: '湖面上低飞的蓝蜻蜓，反应极快，是考验投掷准头的对手。',
+    tip: '晴天白天沿湖畔寻找，投掷要留提前量。' },
+  { id: 'bug-ladybug', cat: 'bugs', name: '瓢虫', en: 'Ladybug', emoji: '🐞', rarity: 3,
+    location: '花园', time: '白天', weather: '晴天', price: 35,
+    desc: '圆滚滚的小甲虫，红底黑点，花园里最常见的收集目标之一。',
+    tip: '晴天白天花园，随手就能抓，适合练捕捉等级。' },
+  { id: 'bug-cicada', cat: 'bugs', name: '蝉', en: 'Cicada', emoji: '🪲', rarity: 3,
+    location: '森林', time: '白天', weather: '晴天', price: 60,
+    desc: '趴在树干上高声鸣叫的蝉，循着声源抬头找。',
+    tip: '晴天白天森林，循声抬头，别惊动它。' },
+  { id: 'bug-frost-butterfly', cat: 'bugs', name: '霜孢蝶', en: 'Frostspore Butterfly', emoji: '🦋', rarity: 5,
+    location: '雪原', time: '晨曦', weather: '下雪', price: 320,
+    desc: '冬季霜冻活动才现身的冰蓝色蝴蝶，翅缘挂着细碎霜晶。',
+    tip: '雪天晨曦出现在雪原，活动限定，错过要等复刻。' },
+  { id: 'bug-rainbow-stag', cat: 'bugs', name: '彩虹锹甲', en: 'Rainbow Stag Beetle', emoji: '🪲', rarity: 5,
+    location: '森林', time: '黄昏', weather: '彩虹', price: 400,
+    desc: '甲壳映出彩虹光泽的稀有锹甲，传说只在雨后初晴现身。',
+    tip: '彩虹天气黄昏在森林，潜行捕捉，别用快速投掷。' },
+  { id: 'bug-tarantula', cat: 'bugs', name: '捕鸟蛛', en: 'Tarantula', emoji: '🕷️', rarity: 4,
+    location: '荒野', time: '夜晚', weather: '任意', price: 230,
+    desc: '荒野夜晚出没的大型蜘蛛，动作迅速，抓它需要一点勇气。',
+    tip: '任意天气夜晚在荒野，保持距离，用长柄网。' },
+
+  /* ---------- 鸟类 ---------- */
+  { id: 'bird-robin', cat: 'birds', name: '知更鸟', en: 'Robin', emoji: '🐦', rarity: 3,
+    location: '花园', time: '晨曦', weather: '晴天', price: 60,
+    desc: '胸前一抹橙红的报春鸟，清晨在花园枝头歌唱。',
+    tip: '晨曦晴天花园，架好观鸟设备耐心等。' },
+  { id: 'bird-bluejay', cat: 'birds', name: '蓝松鸦', en: 'Blue Jay', emoji: '🐦', rarity: 3,
+    location: '森林', time: '白天', weather: '晴天', price: 70,
+    desc: '蓝白相间的聪明鸟，喜欢收集闪亮的小物件。',
+    tip: '晴天白天森林，听到嘈杂叫声就抬头。' },
+  { id: 'bird-woodpecker', cat: 'birds', name: '啄木鸟', en: 'Woodpecker', emoji: '🐦', rarity: 3,
+    location: '森林', time: '白天', weather: '任意', price: 75,
+    desc: '在树干上敲击觅食的鸟，独特的节奏就是它的名片。',
+    tip: '白天任意天气森林，循敲击声寻找。' },
+  { id: 'bird-barn-owl', cat: 'birds', name: '仓鸮', en: 'Barn Owl', emoji: '🦉', rarity: 4,
+    location: '森林', time: '夜晚', weather: '任意', price: 150,
+    desc: '夜行猫头鹰，安静地停在树梢，月光下轮廓清晰。',
+    tip: '夜晚任意天气森林，别用强光直照。' },
+  { id: 'bird-swan', cat: 'birds', name: '天鹅', en: 'Swan', emoji: '🦢', rarity: 4,
+    location: '湖畔', time: '白天', weather: '晴天', price: 180,
+    desc: '姿态优雅的白色水鸟，常成对出现在湖畔。',
+    tip: '晴天白天湖畔，远距离观察即可登记。' },
+  { id: 'bird-hummingbird', cat: 'birds', name: '蜂鸟', en: 'Hummingbird', emoji: '🐦', rarity: 4,
+    location: '花园', time: '白天', weather: '晴天', price: 140,
+    desc: '会悬停的小型鸟，翅膀振动快得只剩残影。',
+    tip: '晴天白天花园，花期正盛时更容易出现。' },
+  { id: 'bird-egret', cat: 'birds', name: '白鹭', en: 'Egret', emoji: '🕊️', rarity: 3,
+    location: '湿地', time: '晨曦', weather: '雨天', price: 90,
+    desc: '雨后湿地里的白色长腿鸟，静静站在浅水中捕鱼。',
+    tip: '雨天晨曦湿地，保持距离避免惊飞。' },
+  { id: 'bird-snowy-owl', cat: 'birds', name: '雪鸮', en: 'Snowy Owl', emoji: '🦉', rarity: 5,
+    location: '雪原', time: '夜晚', weather: '下雪', price: 380,
+    desc: '冬季雪原的白色猫头鹰，羽毛几乎与雪融为一体。',
+    tip: '雪天夜晚雪原，冬季限定，注意保暖。' },
+  { id: 'bird-cardinal', cat: 'birds', name: '北美红雀', en: 'Cardinal', emoji: '🐦', rarity: 4,
+    location: '花园', time: '白天', weather: '晴天', price: 160,
+    desc: '通体鲜红的鸣禽，在冬日枯枝间格外显眼。',
+    tip: '晴天白天花园，清晨和傍晚最活跃。' },
+
+  /* ---------- 食谱 ---------- */
+  { id: 'recipe-fried-trout', cat: 'recipes', name: '香煎虹鳟', en: 'Pan-Fried Trout', emoji: '🍳', rarity: 3,
+    location: '家园厨房', time: '全天', weather: '任意', price: 130,
+    desc: '把刚钓上的虹鳟抹上黄油煎到金黄，是小镇厨房的入门菜。',
+    tip: '卖价高于生鱼，前期攒金币的稳定选择。',
+    details: [{ k: '配方', v: '虹鳟 ×1 · 黄油 ×1' }] },
+  { id: 'recipe-veggie-soup', cat: 'recipes', name: '蔬菜浓汤', en: 'Vegetable Soup', emoji: '🍲', rarity: 3,
+    location: '家园厨房', time: '全天', weather: '任意', price: 100,
+    desc: '胡萝卜、土豆和洋葱慢炖的浓汤，暖胃又暖心。',
+    tip: '材料都是早期作物，适合清仓时批量做。',
+    details: [{ k: '配方', v: '胡萝卜 ×2 · 土豆 ×1 · 洋葱 ×1' }] },
+  { id: 'recipe-berry-pie', cat: 'recipes', name: '莓果派', en: 'Berry Pie', emoji: '🥧', rarity: 4,
+    location: '家园厨房', time: '全天', weather: '任意', price: 170,
+    desc: '酥皮裹着酸甜莓果，出炉时整个厨房都是香味。',
+    tip: '莓果季多做几份，节日委托经常收。',
+    details: [{ k: '配方', v: '莓果 ×3 · 面粉 ×1 · 糖 ×1' }] },
+  { id: 'recipe-risotto', cat: 'recipes', name: '蘑菇烩饭', en: 'Mushroom Risotto', emoji: '🍚', rarity: 4,
+    location: '家园厨房', time: '全天', weather: '任意', price: 200,
+    desc: '蘑菇和米粒在黄油里慢慢煨出的浓郁烩饭。',
+    tip: '蘑菇采集成本低，是中期性价比最高的料理之一。',
+    details: [{ k: '配方', v: '蘑菇 ×2 · 米 ×1 · 黄油 ×1' }] },
+  { id: 'recipe-seafood-platter', cat: 'recipes', name: '海鲜拼盘', en: 'Seafood Platter', emoji: '🦞', rarity: 5,
+    location: '家园厨房', time: '全天', weather: '任意', price: 450,
+    desc: '龙虾和鲈鱼铺满整盘，宴客级别的豪华料理。',
+    tip: '需要稀有龙虾，售价高但材料也贵，算好成本再卖。',
+    details: [{ k: '配方', v: '龙虾 ×1 · 鲈鱼 ×1 · 柠檬 ×1' }] },
+  { id: 'recipe-cream-cake', cat: 'recipes', name: '奶油蛋糕', en: 'Cream Cake', emoji: '🍰', rarity: 4,
+    location: '家园厨房', time: '全天', weather: '任意', price: 240,
+    desc: '松软蛋糕抹上厚厚奶油，生日和节日委托的常客。',
+    tip: '鸡蛋和奶油备足后再开做，失败会浪费材料。',
+    details: [{ k: '配方', v: '面粉 ×2 · 鸡蛋 ×2 · 奶油 ×1' }] },
+  { id: 'recipe-marshmallow', cat: 'recipes', name: '烤棉花糖', en: 'Toasted Marshmallow', emoji: '🍢', rarity: 3,
+    location: '家园厨房', time: '全天', weather: '任意', price: 50,
+    desc: '篝火上烤到微焦的棉花糖，简单却治愈。',
+    tip: '营地篝火旁制作，活动任务里经常出现。',
+    details: [{ k: '配方', v: '棉花糖 ×1' }] },
+  { id: 'recipe-cocoa', cat: 'recipes', name: '热可可', en: 'Hot Cocoa', emoji: '☕', rarity: 3,
+    location: '家园厨房', time: '全天', weather: '任意', price: 70,
+    desc: '冬日限定的热可可，捧在手里连雪天都变温柔了。',
+    tip: '冬季料理，寒冷天气里还有额外增益。',
+    details: [{ k: '配方', v: '可可粉 ×1 · 牛奶 ×1' }] },
+
+  /* ---------- 花卉 ---------- */
+  { id: 'flower-daisy', cat: 'flowers', name: '雏菊', en: 'Daisy', emoji: '🌼', rarity: 3,
+    location: '家园花园', time: '白天', weather: '任意', price: 20,
+    desc: '白色花瓣黄色花心的小雏菊，花园里最先开放的花。',
+    tip: '初始品种，两朵雏菊杂交有机会得到粉色变种。',
+    details: [{ k: '解锁', v: '园艺初始品种' }, { k: '杂交', v: '雏菊 × 雏菊 → 粉色雏菊' }] },
+  { id: 'flower-tulip', cat: 'flowers', name: '郁金香', en: 'Tulip', emoji: '🌷', rarity: 3,
+    location: '家园花园', time: '白天', weather: '任意', price: 25,
+    desc: '杯状花冠的郁金香，颜色明快，是布置花圃的主力。',
+    tip: '园艺等级 2 解锁，红黄杂交可出橙色。',
+    details: [{ k: '解锁', v: '园艺等级 2' }, { k: '杂交', v: '红色 × 黄色 → 橙色郁金香' }] },
+  { id: 'flower-rose', cat: 'flowers', name: '玫瑰', en: 'Rose', emoji: '🌹', rarity: 4,
+    location: '家园花园', time: '白天', weather: '任意', price: 40,
+    desc: '层层花瓣的玫瑰，带刺却最受欢迎。',
+    tip: '等级 4 解锁，红白杂交出粉色玫瑰。',
+    details: [{ k: '解锁', v: '园艺等级 4' }, { k: '杂交', v: '红色 × 白色 → 粉色玫瑰' }] },
+  { id: 'flower-sunflower', cat: 'flowers', name: '向日葵', en: 'Sunflower', emoji: '🌻', rarity: 3,
+    location: '家园花园', time: '白天', weather: '任意', price: 35,
+    desc: '永远朝向太阳的大花，种在院子里很有存在感。',
+    tip: '等级 5 解锁，需要充足日照。',
+    details: [{ k: '解锁', v: '园艺等级 5' }] },
+  { id: 'flower-lavender', cat: 'flowers', name: '薰衣草', en: 'Lavender', emoji: '💜', rarity: 4,
+    location: '家园花园', time: '白天', weather: '任意', price: 45,
+    desc: '成片的紫色花穗，香气能飘满整个花园。',
+    tip: '等级 7 解锁，做香包和装饰都抢手。',
+    details: [{ k: '解锁', v: '园艺等级 7' }] },
+  { id: 'flower-hydrangea', cat: 'flowers', name: '绣球花', en: 'Hydrangea', emoji: '💠', rarity: 4,
+    location: '家园花园', time: '白天', weather: '任意', price: 60,
+    desc: '一团团绣球，花色会随土壤酸碱度变化。',
+    tip: '等级 9 解锁，调酸开蓝花，调碱开粉花。',
+    details: [{ k: '解锁', v: '园艺等级 9' }, { k: '花色', v: '土壤偏酸 → 蓝花 · 偏碱 → 粉花' }] },
+  { id: 'flower-orchid', cat: 'flowers', name: '兰花', en: 'Orchid', emoji: '🌺', rarity: 5,
+    location: '家园花园', time: '白天', weather: '任意', price: 120,
+    desc: '姿态矜贵的兰花，是园艺大师的证明。',
+    tip: '等级 12 解锁，杂交条件苛刻，稀有度高。',
+    details: [{ k: '解锁', v: '园艺等级 12' }] },
+  { id: 'flower-moonflower', cat: 'flowers', name: '月光花', en: 'Moonflower', emoji: '🌙', rarity: 5,
+    location: '家园花园', time: '夜晚', weather: '任意', price: 100,
+    desc: '只在夜晚绽放的白色花朵，月光下像小灯笼。',
+    tip: '等级 14 解锁，夜晚观赏和采集，白天闭合。',
+    details: [{ k: '解锁', v: '园艺等级 14' }, { k: '花期', v: '夜晚开放' }] }
+];
+
+const GUIDES = [
+  {
+    id: 'g1', emoji: '🌱', title: '新手前 7 天：先做什么，别浪费什么', tags: ['新手', '路线'],
+    keywords: ['新手', '开局', '七天', '发展公会', 'DG', '居民委托', '扩展券', '赚钱'],
+    body: `
+      <p>心动小镇没有战斗压力，但资源（尤其是爱好扩展券）有限，前 7 天的选择会影响中后期体验。</p>
+      <h4>每天必做</h4>
+      <ul>
+        <li>完成发展公会（Development Guild）的每日居民委托——这是提升 DG 等级的主要途径，很多爱好和功能区由它解锁。</li>
+        <li>清空体力：采集、钓鱼、种田都能转成金币或材料。</li>
+        <li>逛一遍商店，买当天限量的种子、饵料和扩展道具。</li>
+        <li>戳破镇上的奖励泡泡，白拿的金币和材料别错过。</li>
+      </ul>
+      <h4>资源规划</h4>
+      <ul>
+        <li>爱好扩展券非常珍贵，按「钓鱼 → 捉虫 / 观鸟 → 宠物」的顺序规划，别见一个开一个。</li>
+        <li>生鱼、蔬菜先加工或烹饪再卖，金币收益明显更高。</li>
+        <li>多余物品可以卖给 NPC Albert Jr.，比直接丢商店划算。</li>
+      </ul>
+      <p class="guide-note">整理自公开攻略，具体数值与规则以当前版本为准。</p>`
+  },
+  {
+    id: 'g2', emoji: '🔓', title: '爱好解锁条件与推荐顺序', tags: ['系统', '解锁'],
+    keywords: ['爱好', '解锁', '钓鱼', '捉虫', '观鸟', '烹饪', '宠物', 'Vanya', '奈奈华', 'Bailey'],
+    body: `
+      <ul>
+        <li><b>钓鱼</b>：遗产等级 2，带着爱好扩展券找到 Vanya。</li>
+        <li><b>捉虫</b>：开发者等级 6，前往花园街找导师奈奈华（Naniwa）。</li>
+        <li><b>观鸟</b>：开发者等级 6，完成 Bailey J. 的任务线，获得观鸟设备。</li>
+        <li><b>烹饪 / 园艺</b>：主线推进中解锁，属于较早开放的基础爱好。</li>
+        <li><b>撸猫 / 撸狗</b>：发展公会（DG）12 级解锁。</li>
+      </ul>
+      <h4>推荐顺序</h4>
+      <p>钓鱼收益稳定、门槛最低，建议第一个解锁；捉虫和观鸟紧随其后，图鉴收集和季节活动都依赖它们；宠物玩法的日常产出也不低，但可以稍后。每个爱好都要消耗爱好扩展券，先想清楚再花。</p>
+      <p class="guide-note">整理自公开攻略，解锁等级可能随版本调整。</p>`
+  },
+  {
+    id: 'g3', emoji: '💰', title: '金币效率：日常最值得做的几件事', tags: ['赚钱', '效率'],
+    keywords: ['金币', '赚钱', '效率', '料理', '泡泡', 'Albert', '心钻', '许愿星'],
+    body: `
+      <ul>
+        <li>加工后再卖：烤鱼高于生鱼，料理高于原料。</li>
+        <li>天气和时段就是钱：雨天钓龙虾、彩虹天蹲剑鱼，图鉴页直接筛选最快。</li>
+        <li>每日居民委托给金币和贡献徽章，优先接奖励高的。</li>
+        <li>奖励泡泡每天刷新，顺手戳掉。</li>
+        <li>心钻和许愿星不要随手花，留给限时活动和稀有装饰。</li>
+      </ul>
+      <p class="guide-note">收益数值随版本变化，思路比具体数字更耐用。</p>`
+  },
+  {
+    id: 'g4', emoji: '📖', title: '图鉴收集技巧：更快补全每一页', tags: ['收集', '技巧'],
+    keywords: ['图鉴', '收集', '五星', '潜行', '稀有', '天气', '筛选', '霜孢蝶'],
+    body: `
+      <ul>
+        <li>5 星个体通常体型更大，同一物种也会因尺寸不同而出现星级差异。</li>
+        <li>稀有、易惊的昆虫用潜行捕捉；常见昆虫直接快速投掷。</li>
+        <li>用本页图鉴的筛选器按「天气 + 时段 + 地点」组合查，比翻列表快。</li>
+        <li>季节活动限定物种（如霜孢蝶）错过要等复刻，活动期间优先抓。</li>
+        <li>观鸟需要先架设观鸟设备，保持距离，别用强光。</li>
+      </ul>
+      <p class="guide-note">整理自公开攻略与玩家经验。</p>`
+  }
+];
+
+const CODES = [
+  { code: 'HEARTOPIA', label: '示例占位码 · 请替换为官方兑换码', status: 'active' },
+  { code: 'COZYHEARTS', label: '示例占位码 · 界面演示用', status: 'active' },
+  { code: 'WINTER2026', label: '示例占位码 · 冬季活动演示', status: 'expired' }
+];
+
+const TIPS = [
+  '雨天夜晚去海湾，龙虾和几种稀有鱼更容易出现。',
+  '稀有昆虫别急着扔网——潜行接近再抓，成功率更高。',
+  '爱好扩展券留给钓鱼和捉虫，别看到爱好就乱花。',
+  '卖东西前先加工或烹饪，金币收益更高。',
+  '雪天清晨去雪原，霜孢蝶只在冬季活动期间出现。',
+  '戳奖励泡泡、逛每日商店，是零成本的稳定收益。'
+];
+
+/* =====================================================
+   状态与工具
+   ===================================================== */
+
+const COLLECT_KEY = 'heartopia.collected.v1';
+
+const state = {
+  route: 'home',
+  cat: 'fish',
+  filters: {},
+  collected: loadCollected(),
+  search: '',
+  modalId: null,
+  openGuide: null
+};
+
+const tipIndex = Math.floor(Math.random() * TIPS.length);
+
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+
+const els = {
+  views: {
+    home: $('#view-home'),
+    codex: $('#view-codex'),
+    guides: $('#view-guides'),
+    codes: $('#view-codes'),
+    search: $('#view-search')
+  },
+  searchBox: $('#searchBox'),
+  searchInput: $('#searchInput'),
+  searchClear: $('#searchClear'),
+  catTabs: $('#catTabs'),
+  unlockNote: $('#unlockNote'),
+  filterPanel: $('#filterPanel'),
+  itemGrid: $('#itemGrid'),
+  emptyState: $('#emptyState'),
+  catProgressText: $('#catProgressText'),
+  catProgressBar: $('#catProgressBar'),
+  catProgressPct: $('#catProgressPct'),
+  guideList: $('#guideList'),
+  codeList: $('#codeList'),
+  searchHead: $('#searchHead'),
+  searchResults: $('#searchResults'),
+  homeCats: $('#homeCats'),
+  homeTotal: $('#homeTotal'),
+  homeTipText: $('#homeTipText'),
+  modal: $('#modal'),
+  modalCard: $('#modalCard')
+};
+
+function loadCollected() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COLLECT_KEY) || '[]');
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function persistCollected() {
+  try {
+    localStorage.setItem(COLLECT_KEY, JSON.stringify(Array.from(state.collected)));
+  } catch (e) { /* 隐私模式下忽略 */ }
+}
+
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function starHTML(n) {
+  return '★'.repeat(n) + '<span class="off">' + '★'.repeat(Math.max(0, 5 - n)) + '</span>';
+}
+
+function parseHash() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [name, sub] = raw.split('/');
+  if (name === 'codex') {
+    state.route = 'codex';
+    if (CATS[sub]) state.cat = sub;
+  } else if (name === 'guides') {
+    state.route = 'guides';
+  } else if (name === 'codes') {
+    state.route = 'codes';
+  } else {
+    state.route = 'home';
+  }
+}
+
+/* =====================================================
+   渲染
+   ===================================================== */
+
+function render(scrollTop = true) {
+  const searching = state.search.trim().length > 0;
+
+  Object.values(els.views).forEach(v => v.classList.remove('active'));
+
+  if (searching) {
+    renderSearch();
+    els.views.search.classList.add('active');
+  } else {
+    if (state.route === 'home') renderHome();
+    if (state.route === 'codex') renderCodex();
+    if (state.route === 'guides') renderGuides();
+    if (state.route === 'codes') renderCodes();
+    els.views[state.route].classList.add('active');
+  }
+
+  $$('[data-nav]').forEach(a => {
+    a.classList.toggle('active', !searching && a.dataset.nav === state.route);
+  });
+
+  if (scrollTop) window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+/* ---------- 首页 ---------- */
+
+function renderHome() {
+  const total = ITEMS.length;
+  const got = ITEMS.filter(i => state.collected.has(i.id)).length;
+  els.homeTotal.textContent = '本机进度：' + got + ' / ' + total;
+
+  els.homeCats.innerHTML = Object.entries(CATS).map(([key, cat]) => {
+    const items = ITEMS.filter(i => i.cat === key);
+    const g = items.filter(i => state.collected.has(i.id)).length;
+    const pct = items.length ? Math.round(g / items.length * 100) : 0;
+    return '<a class="cat-card" href="#/codex/' + key + '" data-cat="' + key + '">' +
+      '<div class="row"><span class="cat-emoji">' + cat.emoji + '</span><span class="cat-arrow">→</span></div>' +
+      '<span class="cat-name">' + cat.name + '</span>' +
+      '<span class="cat-count">' + g + ' / ' + items.length + ' 已收集</span>' +
+      '<div class="mini-bar"><i style="width:' + pct + '%"></i></div>' +
+    '</a>';
+  }).join('');
+
+  els.homeTipText.textContent = TIPS[tipIndex];
+}
+
+/* ---------- 图鉴 ---------- */
+
+function filteredItems() {
+  const f = state.filters;
+  return ITEMS.filter(i => i.cat === state.cat)
+    .filter(i => !f.location || i.location === f.location)
+    .filter(i => !f.time || i.time === '全天' || i.time === f.time)
+    .filter(i => !f.weather || i.weather === '任意' || i.weather === f.weather)
+    .filter(i => !f.rarity || i.rarity >= f.rarity);
+}
+
+function filterRow(label, key, values, fmt) {
+  const chips = values.map(v => {
+    const val = String(v);
+    const active = String(state.filters[key]) === val;
+    const text = fmt ? fmt(v) : v;
+    return '<button class="chip' + (active ? ' active' : '') + '" data-fkey="' + key + '" data-fval="' + val + '">' + text + '</button>';
+  }).join('');
+  return '<div class="filter-row"><span class="filter-label">' + label + '</span><div class="chips">' + chips + '</div></div>';
+}
+
+function renderCodex() {
+  const cat = CATS[state.cat];
+  const catItems = ITEMS.filter(i => i.cat === state.cat);
+  const got = catItems.filter(i => state.collected.has(i.id)).length;
+
+  els.catTabs.innerHTML = Object.entries(CATS).map(([key, c]) => {
+    const cs = ITEMS.filter(i => i.cat === key);
+    const g = cs.filter(i => state.collected.has(i.id)).length;
+    return '<button class="cat-tab' + (key === state.cat ? ' active' : '') + '" data-cat="' + key + '" role="tab" aria-selected="' + (key === state.cat) + '">' +
+      '<span class="tab-emoji">' + c.emoji + '</span>' + c.name +
+      '<span class="tab-count">' + g + '/' + cs.length + '</span></button>';
+  }).join('');
+
+  els.unlockNote.textContent = '🔓 ' + cat.unlock;
+
+  const locs = Array.from(new Set(catItems.map(i => i.location)));
+  const times = new Set(catItems.map(i => i.time));
+  const weathers = new Set(catItems.map(i => i.weather));
+  const rows = [];
+  if (locs.length > 1) rows.push(filterRow('地点', 'location', locs));
+  if (times.size > 1 || !times.has('全天')) rows.push(filterRow('时段', 'time', ['晨曦', '白天', '黄昏', '夜晚']));
+  if (weathers.size > 1 || !weathers.has('任意')) rows.push(filterRow('天气', 'weather', ['晴天', '雨天', '彩虹', '下雪']));
+  rows.push(filterRow('星级', 'rarity', [3, 4, 5], v => '★'.repeat(v) + '+'));
+  els.filterPanel.innerHTML = rows.join('');
+
+  const list = filteredItems();
+  els.itemGrid.innerHTML = list.map(itemCardHTML).join('');
+  els.emptyState.hidden = list.length > 0;
+
+  updateCodexProgress();
+}
+
+function itemCardHTML(item) {
+  const got = state.collected.has(item.id);
+  return '<article class="item-card' + (got ? ' collected' : '') + '" data-id="' + item.id + '" data-cat="' + item.cat + '" tabindex="0" role="button" aria-label="' + escapeHTML(item.name) + '，' + (got ? '已收集' : '未收集') + '">' +
+    '<div class="item-emoji" aria-hidden="true">' + item.emoji + '</div>' +
+    '<div class="item-info">' +
+      '<div class="item-name">' + item.name + '<span class="en">' + item.en + '</span></div>' +
+      '<div class="item-meta">' + item.location + ' · ' + item.time + '</div>' +
+      '<div class="stars">' + starHTML(item.rarity) + '</div>' +
+    '</div>' +
+    '<button class="item-check" aria-label="' + (got ? '取消已收集' : '标记已收集') + '">✓</button>' +
+  '</article>';
+}
+
+function updateCodexProgress() {
+  const items = ITEMS.filter(i => i.cat === state.cat);
+  const got = items.filter(i => state.collected.has(i.id)).length;
+  const pct = items.length ? Math.round(got / items.length * 100) : 0;
+  els.catProgressText.textContent = got + ' / ' + items.length;
+  els.catProgressBar.style.width = pct + '%';
+  els.catProgressPct.textContent = pct + '%';
+}
+
+function updateTabCounts() {
+  $$('.cat-tab').forEach(tab => {
+    const key = tab.dataset.cat;
+    const cs = ITEMS.filter(i => i.cat === key);
+    const g = cs.filter(i => state.collected.has(i.id)).length;
+    const el = tab.querySelector('.tab-count');
+    if (el) el.textContent = g + '/' + cs.length;
+  });
+}
+
+/* ---------- 搜索 ---------- */
+
+function renderSearch() {
+  const q = state.search.trim();
+  const ql = q.toLowerCase();
+  const safeQ = escapeHTML(q);
+
+  const itemHits = ITEMS.filter(i => {
+    const extra = (i.tip || '') + ' ' + (i.details || []).map(d => d.k + d.v).join(' ');
+    const hay = [i.name, i.en, i.location, i.time, i.weather, i.desc, CATS[i.cat].name, extra].join(' ').toLowerCase();
+    return hay.includes(ql);
+  });
+  const codeHits = CODES.filter(c => (c.code + ' ' + c.label).toLowerCase().includes(ql));
+  const guideHits = GUIDES.filter(g => (g.title + ' ' + g.tags.join(' ') + ' ' + g.keywords.join(' ')).toLowerCase().includes(ql));
+
+  const total = itemHits.length + codeHits.length + guideHits.length;
+  els.searchHead.innerHTML = '<h1>“' + safeQ + '” 的搜索结果</h1><p>共 ' + total + ' 条 · 支持名称、地点、攻略关键词与礼包码</p>';
+
+  if (!total) {
+    els.searchResults.innerHTML = '<div class="empty"><span class="empty-ico">🍃</span><p>没有找到“' + safeQ + '”相关内容</p><button class="btn ghost small" data-clear-search>清空搜索</button></div>';
+    return;
+  }
+
+  let html = '';
+
+  if (itemHits.length) {
+    html += '<div class="section-head"><h2>图鉴 · ' + itemHits.length + '</h2></div>';
+    html += itemHits.map(i =>
+      '<article class="search-result" data-open="' + i.id + '" tabindex="0" role="button">' +
+        '<span class="sr-emoji" aria-hidden="true">' + i.emoji + '</span>' +
+        '<div><b>' + i.name + '<span class="en">' + i.en + '</span></b>' +
+        '<div class="meta">' + CATS[i.cat].name + ' · ' + i.location + ' · ' + i.time + ' · ' + i.weather + '</div></div>' +
+        '<span class="chev">›</span>' +
+      '</article>'
+    ).join('');
+  }
+
+  if (codeHits.length) {
+    html += '<div class="section-head"><h2>礼包码 · ' + codeHits.length + '</h2></div>';
+    html += codeHits.map(c =>
+      '<button class="search-result" data-jump="codes">' +
+        '<span class="sr-emoji" aria-hidden="true">🎁</span>' +
+        '<div><b>' + c.code + '</b><div class="meta">' + c.label + '</div></div>' +
+        '<span class="chev">›</span>' +
+      '</button>'
+    ).join('');
+  }
+
+  if (guideHits.length) {
+    html += '<div class="section-head"><h2>攻略 · ' + guideHits.length + '</h2></div>';
+    html += guideHits.map(g =>
+      '<a class="search-result" href="#/guides" data-guide-jump="' + g.id + '">' +
+        '<span class="sr-emoji" aria-hidden="true">' + g.emoji + '</span>' +
+        '<div><b>' + g.title + '</b><div class="meta">攻略 · ' + g.tags.join(' / ') + '</div></div>' +
+        '<span class="chev">›</span>' +
+      '</a>'
+    ).join('');
+  }
+
+  els.searchResults.innerHTML = html;
+}
+
+/* ---------- 攻略 ---------- */
+
+function renderGuides() {
+  const openId = state.openGuide;
+  state.openGuide = null;
+  els.guideList.innerHTML = GUIDES.map((g, i) => {
+    const open = openId ? g.id === openId : i === 0;
+    return '<details class="guide" id="guide-' + g.id + '"' + (open ? ' open' : '') + '>' +
+      '<summary><span class="g-emoji" aria-hidden="true">' + g.emoji + '</span>' +
+      '<span class="g-title">' + g.title + '</span>' +
+      '<span class="g-tags">' + g.tags.map(t => '<span>' + t + '</span>').join('') + '</span>' +
+      '<span class="chev">⌄</span></summary>' +
+      '<div class="guide-body">' + g.body + '</div>' +
+    '</details>';
+  }).join('');
+}
+
+/* ---------- 礼包码 ---------- */
+
+function renderCodes() {
+  els.codeList.innerHTML = CODES.map(c => {
+    const expired = c.status !== 'active';
+    return '<div class="code-card' + (expired ? ' expired' : '') + '">' +
+      '<div class="code-main">' +
+        '<span class="code-value">' + c.code + '</span>' +
+        '<span class="code-label">' + c.label + '</span>' +
+      '</div>' +
+      '<span class="status-badge' + (expired ? ' expired' : '') + '">' + (expired ? '已过期' : '示例') + '</span>' +
+      '<button class="copy-btn" data-copy="' + c.code + '"' + (expired ? ' disabled' : '') + '>复制</button>' +
+    '</div>';
+  }).join('');
+}
+
+/* ---------- Modal ---------- */
+
+function modalHTML(item) {
+  const cat = CATS[item.cat];
+  const got = state.collected.has(item.id);
+  const details = (item.details || []).map(d =>
+    '<div class="prop wide"><span>' + d.k + '</span><b>' + d.v + '</b></div>'
+  ).join('');
+
+  return '<button class="modal-close" data-close aria-label="关闭">✕</button>' +
+    '<div class="modal-head">' +
+      '<div class="modal-emoji" style="background:' + cat.tint + '">' + item.emoji + '</div>' +
+      '<div class="modal-title">' +
+        '<span class="cat-badge" style="color:' + cat.accent + ';background:' + cat.tint + '">' + cat.emoji + ' ' + cat.name + '</span>' +
+        '<h2>' + item.name + '</h2>' +
+        '<span class="en">' + item.en + '</span>' +
+        '<div class="stars big">' + starHTML(item.rarity) + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="props">' +
+      '<div class="prop"><span>📍 地点</span><b>' + item.location + '</b></div>' +
+      '<div class="prop"><span>🕒 时段</span><b>' + item.time + '</b></div>' +
+      '<div class="prop"><span>🌤 天气</span><b>' + item.weather + '</b></div>' +
+      '<div class="prop"><span>💰 参考售价</span><b>' + item.price + ' 金币</b></div>' +
+      details +
+    '</div>' +
+    '<p class="modal-desc">' + item.desc + '</p>' +
+    (item.tip ? '<div class="modal-tip">💡 ' + item.tip + '</div>' : '') +
+    '<button class="btn collect-btn ' + (got ? 'done' : 'primary') + '" data-collect="' + item.id + '">' +
+      (got ? '✓ 已收集 · 点击取消' : '标记为已收集') +
+    '</button>';
+}
+
+function openModal(id) {
+  const item = ITEMS.find(i => i.id === id);
+  if (!item) return;
+  state.modalId = id;
+  els.modalCard.innerHTML = modalHTML(item);
+  els.modal.classList.add('open');
+  els.modal.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('modal-open');
+  const closeBtn = $('.modal-close', els.modalCard);
+  if (closeBtn) closeBtn.focus({ preventScroll: true });
+}
+
+function closeModal() {
+  els.modal.classList.remove('open');
+  els.modal.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('modal-open');
+  state.modalId = null;
+}
+
+/* ---------- 收集 ---------- */
+
+function toggleCollected(id) {
+  if (state.collected.has(id)) state.collected.delete(id);
+  else state.collected.add(id);
+  persistCollected();
+
+  const got = state.collected.has(id);
+
+  const item = ITEMS.find(i => i.id === id);
+  $$('.item-card[data-id="' + id + '"]').forEach(card => {
+    card.classList.toggle('collected', got);
+    card.setAttribute('aria-label', (item ? item.name : '') + '，' + (got ? '已收集' : '未收集'));
+    const check = card.querySelector('.item-check');
+    if (check) check.setAttribute('aria-label', got ? '取消已收集' : '标记已收集');
+  });
+
+  if (state.modalId === id) {
+    const btn = $('[data-collect]', els.modalCard);
+    if (btn) {
+      btn.className = 'btn collect-btn ' + (got ? 'done' : 'primary');
+      btn.textContent = got ? '✓ 已收集 · 点击取消' : '标记为已收集';
+    }
+  }
+
+  if (state.route === 'codex') {
+    updateCodexProgress();
+    updateTabCounts();
+  }
+}
+
+/* ---------- 搜索状态 ---------- */
+
+function updateSearchUI() {
+  const has = els.searchInput.value.length > 0;
+  els.searchBox.classList.toggle('has-value', has);
+  els.searchClear.hidden = !has;
+}
+
+function clearSearch() {
+  els.searchInput.value = '';
+  state.search = '';
+  updateSearchUI();
+}
+
+/* ---------- 复制 ---------- */
+
+async function copyCode(btn) {
+  const code = btn.dataset.copy;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(code);
+    ok = true;
+  } catch (e) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      ok = true;
+    } catch (err) { ok = false; }
+  }
+  const original = '复制';
+  btn.textContent = ok ? '已复制 ✓' : '复制失败';
+  btn.classList.add('copied');
+  setTimeout(() => {
+    btn.textContent = original;
+    btn.classList.remove('copied');
+  }, 1600);
+}
+
+/* =====================================================
+   事件绑定
+   ===================================================== */
+
+let searchTimer = null;
+els.searchInput.addEventListener('input', () => {
+  state.search = els.searchInput.value;
+  updateSearchUI();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => render(false), 120);
+});
+
+els.searchClear.addEventListener('click', () => {
+  clearSearch();
+  els.searchInput.focus();
+  render(false);
+});
+
+window.addEventListener('hashchange', () => {
+  parseHash();
+  clearSearch();
+  render();
+});
+
+/* 导航内点击分类 tab（不改变 hash 之外的视图逻辑在 renderCodex 内） */
+els.catTabs.addEventListener('click', e => {
+  const tab = e.target.closest('.cat-tab');
+  if (!tab) return;
+  state.cat = tab.dataset.cat;
+  state.filters = {};
+  try {
+    history.replaceState(null, '', '#/codex/' + state.cat);
+  } catch (e) {
+    location.hash = '#/codex/' + state.cat;
+  }
+  renderCodex();
+});
+
+els.filterPanel.addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  const key = chip.dataset.fkey;
+  const val = chip.dataset.fval;
+  const parsed = key === 'rarity' ? Number(val) : val;
+  state.filters[key] = (String(state.filters[key]) === String(parsed)) ? null : parsed;
+  renderCodex();
+});
+
+$('#resetFilters').addEventListener('click', () => {
+  state.filters = {};
+  renderCodex();
+});
+
+els.itemGrid.addEventListener('click', e => {
+  const check = e.target.closest('.item-check');
+  const card = e.target.closest('.item-card');
+  if (!card) return;
+  if (check) {
+    toggleCollected(card.dataset.id);
+    return;
+  }
+  openModal(card.dataset.id);
+});
+
+els.itemGrid.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (e.target.closest('.item-check')) return;
+  const card = e.target.closest('.item-card');
+  if (card) {
+    e.preventDefault();
+    openModal(card.dataset.id);
+  }
+});
+
+els.searchResults.addEventListener('click', e => {
+  const open = e.target.closest('[data-open]');
+  if (open) { openModal(open.dataset.open); return; }
+
+  const guideJump = e.target.closest('[data-guide-jump]');
+  if (guideJump) {
+    state.openGuide = guideJump.dataset.guideJump;
+    clearSearch();
+    if (location.hash === '#/guides') render();
+    return;
+  }
+
+  const jump = e.target.closest('[data-jump]');
+  if (jump) {
+    clearSearch();
+    if (location.hash === '#/codes') render();
+    else location.hash = '#/codes';
+  }
+});
+
+els.searchResults.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const open = e.target.closest('[data-open]');
+  if (open) {
+    e.preventDefault();
+    openModal(open.dataset.open);
+  }
+});
+
+els.modal.addEventListener('click', e => {
+  if (e.target === els.modal || e.target.closest('[data-close]')) {
+    closeModal();
+    return;
+  }
+  const collect = e.target.closest('[data-collect]');
+  if (collect) toggleCollected(collect.dataset.collect);
+});
+
+document.addEventListener('click', e => {
+  const copy = e.target.closest('[data-copy]');
+  if (copy && !copy.disabled) copyCode(copy);
+
+  const clear = e.target.closest('[data-clear-search]');
+  if (clear) { clearSearch(); render(false); }
+
+  const resetFilters = e.target.closest('[data-reset-filters]');
+  if (resetFilters) { state.filters = {}; renderCodex(); }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (els.modal.classList.contains('open')) {
+      closeModal();
+    } else if (state.search) {
+      clearSearch();
+      render(false);
+    }
+    return;
+  }
+  if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+    e.preventDefault();
+    els.searchInput.focus();
+  }
+});
+
+/* =====================================================
+   启动
+   ===================================================== */
+
+parseHash();
+updateSearchUI();
+render();
+</script>
+</body>
+</html>
